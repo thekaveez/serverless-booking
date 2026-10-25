@@ -1,6 +1,6 @@
 # Backend (AWS SAM)
 
-Step 2: synchronous path. HTTP API → ApiFunction (Python 3.12, arm64) → DynamoDB.
+synchronous path. HTTP API → ApiFunction (Python 3.12, arm64) → DynamoDB.
 
 ```
 backend/

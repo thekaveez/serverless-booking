@@ -1,0 +1,14 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "booking-dev"
+resolve_s3 = true
+s3_prefix = "booking-dev"
+region = "eu-west-2"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "FunctionMemorySize=\"512\" LogRetentionDays=\"30\""
+image_repositories = []
+
+[default.global.parameters]
+region = "eu-west-2"
