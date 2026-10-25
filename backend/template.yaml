@@ -1,0 +1,127 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Serverless event-driven booking back end (MSc dissertation, UWS).
+  Step 2 - synchronous path: HTTP API -> ApiFunction -> DynamoDB.
+
+Parameters:
+  FunctionMemorySize:
+    Type: Number
+    Default: 512
+    AllowedValues: [128, 512, 1024]
+    Description: Lambda memory size in MB (varied in experiment E3).
+  LogRetentionDays:
+    Type: Number
+    Default: 30
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Architectures: [arm64]
+    MemorySize: !Ref FunctionMemorySize
+    Timeout: 10
+    Tracing: Active
+    Environment:
+      Variables:
+        EVENTS_TABLE: !Ref EventsTable
+        BOOKINGS_TABLE: !Ref BookingsTable
+        EVENT_BUS_NAME: ""          # set in Step 3 (async path); empty = do not publish
+        COLD_START_NONCE: "0"       # changed during E3 to force cold starts
+
+Resources:
+  # ---------- Data ----------
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ${AWS::StackName}-events
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: eventId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: eventId
+          KeyType: HASH
+
+  BookingsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub ${AWS::StackName}-bookings
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: bookingId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: bookingId
+          KeyType: HASH
+
+  # ---------- API ----------
+  ApiAccessLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/apigateway/${AWS::StackName}-http-api
+      RetentionInDays: !Ref LogRetentionDays
+
+  BookingHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      AccessLogSettings:
+        DestinationArn: !GetAtt ApiAccessLogs.Arn
+        # integrationLatency / responseLatency give gateway-side timings,
+        # which partly compensates for HTTP APIs not supporting X-Ray.
+        Format: >-
+          {"requestId":"$context.requestId","requestTime":"$context.requestTimeEpoch",
+          "routeKey":"$context.routeKey","status":"$context.status",
+          "responseLatency":"$context.responseLatency",
+          "integrationLatency":"$context.integrationLatency",
+          "integrationStatus":"$context.integrationStatus",
+          "ip":"$context.identity.sourceIp"}
+
+  ApiFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-api
+      RetentionInDays: !Ref LogRetentionDays
+
+  ApiFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ApiFunctionLogs
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-api
+      Description: Synchronous API handler (events list, create booking, booking status)
+      CodeUri: src/api/
+      Handler: app.handler
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref EventsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BookingsTable
+      Events:
+        ListEvents:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BookingHttpApi
+            Path: /events
+            Method: GET
+        CreateBooking:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BookingHttpApi
+            Path: /bookings
+            Method: POST
+        GetBooking:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref BookingHttpApi
+            Path: /bookings/{bookingId}
+            Method: GET
+
+Outputs:
+  ApiUrl:
+    Description: Base URL of the HTTP API
+    Value: !Sub https://${BookingHttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  EventsTableName:
+    Value: !Ref EventsTable
+  BookingsTableName:
+    Value: !Ref BookingsTable
+  ApiFunctionName:
+    Value: !Ref ApiFunction
