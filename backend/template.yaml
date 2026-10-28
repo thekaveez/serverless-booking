@@ -2,7 +2,8 @@ AWSTemplateFormatVersion: "2010-09-09"
 Transform: AWS::Serverless-2016-10-31
 Description: >
   Serverless event-driven booking back end (MSc dissertation, UWS).
-  Step 2 - synchronous path: HTTP API -> ApiFunction -> DynamoDB.
+  Synchronous path: HTTP API -> ApiFunction -> DynamoDB.
+  Asynchronous path: ApiFunction -> EventBridge -> SQS -> ProcessorFunction -> DynamoDB.
 
 Parameters:
   FunctionMemorySize:
@@ -95,6 +96,11 @@ Resources:
             TableName: !Ref EventsTable
         - DynamoDBCrudPolicy:
             TableName: !Ref BookingsTable
+        - EventBridgePutEventsPolicy:
+            EventBusName: !Ref BookingBus
+      Environment:
+        Variables:
+          EVENT_BUS_NAME: !Ref BookingBus
       Events:
         ListEvents:
           Type: HttpApi
@@ -115,6 +121,85 @@ Resources:
             Path: /bookings/{bookingId}
             Method: GET
 
+  # ---------- Asynchronous event path ----------
+  BookingBus:
+    Type: AWS::Events::EventBus
+    Properties:
+      Name: !Sub ${AWS::StackName}-booking-bus
+
+  BookingDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-booking-dlq
+      MessageRetentionPeriod: 1209600   # 14 days
+
+  BookingQueue:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub ${AWS::StackName}-booking-queue
+      VisibilityTimeout: 60             # >= 6 x function timeout (AWS guidance)
+      RedrivePolicy:
+        deadLetterTargetArn: !GetAtt BookingDLQ.Arn
+        maxReceiveCount: 3
+
+  BookingRequestedRule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Route BookingRequested events to the booking queue
+      EventBusName: !Ref BookingBus
+      EventPattern:
+        source: ["booking.api"]
+        detail-type: ["BookingRequested"]
+      Targets:
+        - Id: BookingQueueTarget
+          Arn: !GetAtt BookingQueue.Arn
+
+  BookingQueuePolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues: [!Ref BookingQueue]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowEventBridgeRule
+            Effect: Allow
+            Principal:
+              Service: events.amazonaws.com
+            Action: sqs:SendMessage
+            Resource: !GetAtt BookingQueue.Arn
+            Condition:
+              ArnEquals:
+                aws:SourceArn: !GetAtt BookingRequestedRule.Arn
+
+  ProcessorFunctionLogs:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub /aws/lambda/${AWS::StackName}-processor
+      RetentionInDays: !Ref LogRetentionDays
+
+  ProcessorFunction:
+    Type: AWS::Serverless::Function
+    DependsOn: ProcessorFunctionLogs
+    Properties:
+      FunctionName: !Sub ${AWS::StackName}-processor
+      Description: Asynchronous booking processor (capacity check, confirm or reject)
+      CodeUri: src/processor/
+      Handler: app.handler
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref EventsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref BookingsTable
+      Events:
+        BookingQueueEvent:
+          Type: SQS
+          Properties:
+            Queue: !GetAtt BookingQueue.Arn
+            BatchSize: 10
+            MaximumBatchingWindowInSeconds: 0   # do not wait to fill batches (latency first)
+            FunctionResponseTypes:
+              - ReportBatchItemFailures
+
 Outputs:
   ApiUrl:
     Description: Base URL of the HTTP API
@@ -125,3 +210,11 @@ Outputs:
     Value: !Ref BookingsTable
   ApiFunctionName:
     Value: !Ref ApiFunction
+  ProcessorFunctionName:
+    Value: !Ref ProcessorFunction
+  EventBusName:
+    Value: !Ref BookingBus
+  BookingQueueUrl:
+    Value: !Ref BookingQueue
+  BookingDLQUrl:
+    Value: !Ref BookingDLQ

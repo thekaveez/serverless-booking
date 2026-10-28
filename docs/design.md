@@ -17,7 +17,7 @@ Version: 1.0 (frozen before implementation, 27 October 2026)
 | API entry point | Amazon API Gateway (HTTP API) | HTTPS routing to `ApiFunction` |
 | `ApiFunction` | AWS Lambda (Python 3.12) | Synchronous path: read events, create PENDING booking, publish `BookingRequested`, read booking status |
 | Data store | Amazon DynamoDB (on-demand) | `Events` and `Bookings` tables |
-| Event bus | Amazon EventBridge (custom bus `booking-bus`) | Route `BookingRequested` events to the queue |
+| Event bus | Amazon EventBridge (custom bus `booking-bus` (deployed as `{stack}-booking-bus`, e.g. `booking-dev-booking-bus`)) | Route `BookingRequested` events to the queue |
 | Queue | Amazon SQS (standard) `BookingQueue` | Buffer events; decouple the API from processing |
 | Dead-letter queue | Amazon SQS `BookingDLQ` | Capture messages that fail 3 times |
 | `ProcessorFunction` | AWS Lambda (Python 3.12) | Asynchronous path: check capacity and confirm or reject the booking |
@@ -175,7 +175,7 @@ The table is seeded with 10 events before each experiment run. For load tests, c
 | `sqsSentAt` | N | ProcessorFunction | **t2**: SQS `SentTimestamp` attribute |
 | `sqsFirstReceivedAt` | N | ProcessorFunction | **t3**: SQS `ApproximateFirstReceiveTimestamp` attribute |
 | `processingStartedAt` | N | ProcessorFunction | **t4**: processor handler start for this record |
-| `confirmedAt` | N | ProcessorFunction | **t5**: after the transaction commits |
+| `confirmedAt` | N | ProcessorFunction | **t5**: when the processor issues the committing DynamoDB transaction (written atomically with the final status, so a client never sees CONFIRMED without it). The commit round-trip is logged separately as `commitMs`. |
 | `receiveCount` | N | ProcessorFunction | `ApproximateReceiveCount` (retries) |
 | `coldStart` | BOOL | ProcessorFunction | `true` on the first invocation of an execution environment |
 | `runId` | S | client header `X-Run-Id` | labels the experiment run, e.g. `E1-r2` |
