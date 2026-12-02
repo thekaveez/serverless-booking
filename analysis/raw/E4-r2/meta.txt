@@ -1,0 +1,6 @@
+run_id=E4-r2
+script=e4_sync_async.js
+start_utc=2026-12-01T22:13:58Z
+k6=k6 v2.3.0 (commit/e088784614, go1.26.8, linux/arm64)
+host=ip-172-31-54-134.eu-west-2.compute.internal
+end_utc=2026-12-01T22:19:09Z

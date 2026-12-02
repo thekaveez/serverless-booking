@@ -1,0 +1,7 @@
+@timestamp,bookingId,coldStart,commitMs,eventId,memoryMb,outcome,receiveCount,runId,tInvoke,tProcess,tPublish,tQueue,tRoute,tTotal,type
+2026-12-01 16:38:53.891,b-da1457c9-9796-455a-9e3e-c65e61b98a52,0,20.11,evt-001,512,CONFIRMED,1,E3-pilot-m512-warm,38,0,10,1,93,142,booking_processed
+2026-12-01 16:38:52.423,b-73eea4bf-3431-4267-8484-177c293f6c0e,0,16.98,evt-001,512,CONFIRMED,1,E3-pilot-m512-warm,33,0,10,2,123,168,booking_processed
+2026-12-01 16:38:51.129,b-96804335-d884-4420-8a75-9c3b223bfd59,0,17.97,evt-001,512,CONFIRMED,1,E3-pilot-m512-warm,39,0,10,2,111,162,booking_processed
+2026-12-01 16:38:50.773,b-31b82d7a-3470-4e12-95ab-f9e3de968604,1,52.02,evt-001,512,CONFIRMED,1,E3-pilot-m512-cold,497,0,67,1,152,717,booking_processed
+2026-12-01 16:38:46.635,b-8f0eaac4-6777-4a4d-be30-83f703caa103,1,57.62,evt-001,512,CONFIRMED,1,E3-pilot-m512-cold,509,0,64,2,124,699,booking_processed
+2026-12-01 16:38:42.987,b-2aa3f096-cdca-4a04-a02d-f59b5905bb2a,1,70.97,evt-001,512,CONFIRMED,1,E3-pilot-m512-cold,369,0,63,1,157,590,booking_processed

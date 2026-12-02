@@ -1,0 +1,6 @@
+run_id=E2-r3
+script=e2_burst.js
+start_utc=2026-12-01T23:15:49Z
+k6=k6 v2.3.0 (commit/e088784614, go1.26.8, linux/arm64)
+host=ip-172-31-54-134.eu-west-2.compute.internal
+end_utc=2026-12-01T23:18:51Z

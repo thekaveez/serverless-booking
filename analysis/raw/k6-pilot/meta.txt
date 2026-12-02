@@ -1,0 +1,6 @@
+run_id=k6-pilot
+script=smoke.js
+start_utc=2026-12-01T16:35:07Z
+k6=k6 v2.3.0 (commit/devel, go1.27.1, darwin/arm64)
+host=Piyums-MacBook-Air.local
+end_utc=2026-12-01T16:36:08Z
